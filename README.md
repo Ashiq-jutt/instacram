@@ -2,7 +2,15 @@
 
 A React Native (CLI) social app built to pixel-match a provided design — soft
 lavender / periwinkle UI with a purple gradient tab bar and a floating create
-button.
+button. Backed by **Supabase** (auth, Postgres, storage, realtime).
+
+## Backend
+
+Full Supabase integration — see **[SUPABASE_SETUP.md](SUPABASE_SETUP.md)**.
+Run [`supabase/schema.sql`](supabase/schema.sql) in your project, paste your
+URL + anon key into [`src/config/env.ts`](src/config/env.ts), and every screen
+switches from demo data to live data. Without keys, the app runs against built-in
+demo data so you can develop offline.
 
 ## Screens
 

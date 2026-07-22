@@ -1,5 +1,13 @@
-import React from 'react';
-import {FlatList, ScrollView, StyleSheet, Text, View} from 'react-native';
+import React, {useState} from 'react';
+import {
+  ActivityIndicator,
+  FlatList,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import PostCard from '../components/PostCard';
 import RoundButton from '../components/RoundButton';
@@ -8,7 +16,14 @@ import {useApp} from '../store/AppStore';
 import {colors, spacing, typography} from '../theme';
 
 export default function ExploreScreen({navigation}: any) {
-  const {posts, stories} = useApp();
+  const {posts, stories, loading, refresh} = useApp();
+  const [refreshing, setRefreshing] = useState(false);
+
+  const onRefresh = async () => {
+    setRefreshing(true);
+    await refresh();
+    setRefreshing(false);
+  };
 
   const onStoryPress = (groupId: string, isYou?: boolean, hasItems?: boolean) => {
     if (isYou && !hasItems) {
@@ -44,7 +59,14 @@ export default function ExploreScreen({navigation}: any) {
         data={posts}
         keyExtractor={p => p.id}
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={{paddingBottom: 130}}
+        contentContainerStyle={{paddingBottom: 130, flexGrow: 1}}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={onRefresh}
+            tintColor={colors.primary}
+          />
+        }
         ListHeaderComponent={
           <ScrollView
             horizontal
@@ -62,6 +84,18 @@ export default function ExploreScreen({navigation}: any) {
               />
             ))}
           </ScrollView>
+        }
+        ListEmptyComponent={
+          loading ? (
+            <View style={styles.empty}>
+              <ActivityIndicator color={colors.primary} size="large" />
+            </View>
+          ) : (
+            <View style={styles.empty}>
+              <Text style={styles.emptyTitle}>No posts yet</Text>
+              <Text style={styles.emptySub}>Tap + to share your first post.</Text>
+            </View>
+          )
         }
         renderItem={({item}) => (
           <PostCard
@@ -88,4 +122,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.md,
   },
+  empty: {alignItems: 'center', justifyContent: 'center', paddingVertical: 80},
+  emptyTitle: {...typography.title, fontSize: 17},
+  emptySub: {...typography.bodyMuted, marginTop: 4},
 });

@@ -1,24 +1,46 @@
-import React, {useState} from 'react';
+import React, {useCallback, useState} from 'react';
 import {
+  ActivityIndicator,
   FlatList,
   Image,
+  RefreshControl,
   StyleSheet,
   Text,
   TextInput,
   TouchableOpacity,
   View,
 } from 'react-native';
+import {useFocusEffect} from '@react-navigation/native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import Icon from '../components/Icon';
 import RoundButton from '../components/RoundButton';
-import {conversations} from '../data/mock';
+import {Conversation, fetchConversations} from '../services/api';
 import {colors, radius, shadow, spacing, typography} from '../theme';
 
 export default function MessagesScreen({navigation}: any) {
   const [q, setQ] = useState('');
-  const data = conversations.filter(c =>
-    c.name.toLowerCase().includes(q.toLowerCase()),
+  const [items, setItems] = useState<Conversation[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+
+  const load = useCallback(async () => {
+    try {
+      setItems(await fetchConversations());
+    } catch {
+      setItems([]);
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      load();
+    }, [load]),
   );
+
+  const data = items.filter(c => c.name.toLowerCase().includes(q.toLowerCase()));
 
   return (
     <SafeAreaView style={styles.root} edges={['top']}>
@@ -41,36 +63,56 @@ export default function MessagesScreen({navigation}: any) {
       <FlatList
         data={data}
         keyExtractor={c => c.id}
-        contentContainerStyle={{paddingTop: spacing.sm, paddingBottom: 120}}
+        contentContainerStyle={{paddingTop: spacing.sm, paddingBottom: 120, flexGrow: 1}}
         showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={() => {
+              setRefreshing(true);
+              load();
+            }}
+            tintColor={colors.primary}
+          />
+        }
+        ListEmptyComponent={
+          loading ? (
+            <View style={styles.empty}>
+              <ActivityIndicator color={colors.primary} size="large" />
+            </View>
+          ) : (
+            <View style={styles.empty}>
+              <Icon name="chatbubbles-outline" size={44} color={colors.textSubtle} />
+              <Text style={styles.emptyTitle}>No messages yet</Text>
+              <Text style={styles.emptySub}>Your conversations will appear here.</Text>
+            </View>
+          )
+        }
         renderItem={({item}) => (
           <TouchableOpacity
             activeOpacity={0.8}
             style={styles.row}
             onPress={() =>
               navigation.navigate('Chat', {
-                user: {name: item.name, avatar: item.avatar, lastSeen: 'Online'},
+                user: {
+                  id: item.otherId,
+                  name: item.name,
+                  avatar: item.avatar,
+                  lastSeen: 'Online',
+                },
               })
             }>
             <View>
               <Image source={{uri: item.avatar}} style={styles.avatar} />
-              {item.online && <View style={styles.onlineDot} />}
             </View>
             <View style={styles.rowMid}>
               <Text style={styles.name}>{item.name}</Text>
-              <Text
-                style={[styles.preview, item.unread > 0 && styles.previewUnread]}
-                numberOfLines={1}>
+              <Text style={styles.preview} numberOfLines={1}>
                 {item.last}
               </Text>
             </View>
             <View style={styles.rowRight}>
               <Text style={styles.time}>{item.time}</Text>
-              {item.unread > 0 && (
-                <View style={styles.badge}>
-                  <Text style={styles.badgeText}>{item.unread}</Text>
-                </View>
-              )}
             </View>
           </TouchableOpacity>
         )}
@@ -139,4 +181,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 6,
   },
   badgeText: {color: colors.textOnPrimary, fontSize: 12, fontWeight: '800'},
+  empty: {flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 80},
+  emptyTitle: {...typography.title, fontSize: 17, marginTop: spacing.md},
+  emptySub: {...typography.bodyMuted, marginTop: 4},
 });

@@ -1,5 +1,6 @@
-import React, {useState} from 'react';
+import React, {useEffect, useState} from 'react';
 import {
+  ActivityIndicator,
   FlatList,
   Image,
   KeyboardAvoidingView,
@@ -12,22 +13,38 @@ import {
 } from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import Icon from '../components/Icon';
-import {currentUser} from '../data/mock';
 import {useApp, Comment} from '../store/AppStore';
+import {useAuth} from '../store/AuthContext';
 import {colors, radius, shadow, spacing, typography} from '../theme';
 
 export default function CommentsScreen({navigation, route}: any) {
   const postId: string = route?.params?.postId;
-  const {posts, addComment, toggleCommentLike} = useApp();
+  const {posts, addComment, toggleCommentLike, loadComments} = useApp();
+  const {profile} = useAuth();
   const post = posts.find(p => p.id === postId);
   const [text, setText] = useState('');
+  const [loadingComments, setLoadingComments] = useState(true);
+  const [sending, setSending] = useState(false);
 
-  const submit = () => {
+  useEffect(() => {
+    setLoadingComments(true);
+    loadComments(postId).finally(() => setLoadingComments(false));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [postId]);
+
+  const submit = async () => {
     const t = text.trim();
-    if (!t) return;
-    addComment(postId, t);
+    if (!t || sending) return;
     setText('');
+    setSending(true);
+    try {
+      await addComment(postId, t);
+    } finally {
+      setSending(false);
+    }
   };
+
+  const myAvatar = profile?.avatar_url || '';
 
   return (
     <View style={styles.overlay}>
@@ -55,11 +72,17 @@ export default function CommentsScreen({navigation, route}: any) {
           contentContainerStyle={styles.list}
           showsVerticalScrollIndicator={false}
           ListEmptyComponent={
-            <View style={styles.empty}>
-              <Icon name="chatbubbles-outline" size={44} color={colors.textSubtle} />
-              <Text style={styles.emptyTitle}>No comments yet</Text>
-              <Text style={styles.emptySub}>Be the first to comment.</Text>
-            </View>
+            loadingComments ? (
+              <View style={styles.empty}>
+                <ActivityIndicator color={colors.primary} />
+              </View>
+            ) : (
+              <View style={styles.empty}>
+                <Icon name="chatbubbles-outline" size={44} color={colors.textSubtle} />
+                <Text style={styles.emptyTitle}>No comments yet</Text>
+                <Text style={styles.emptySub}>Be the first to comment.</Text>
+              </View>
+            )
           }
           renderItem={({item}) => (
             <Row
@@ -70,7 +93,7 @@ export default function CommentsScreen({navigation, route}: any) {
         />
 
         <View style={styles.inputBar}>
-          <Image source={{uri: currentUser.avatar}} style={styles.meAvatar} />
+          <Image source={{uri: myAvatar}} style={styles.meAvatar} />
           <View style={styles.inputWrap}>
             <TextInput
               value={text}

@@ -1,19 +1,22 @@
-import React from 'react';
+import React, {useCallback, useState} from 'react';
 import {
+  ActivityIndicator,
   Image,
+  RefreshControl,
   SectionList,
   StyleSheet,
   Text,
-  TouchableOpacity,
   View,
 } from 'react-native';
+import {useFocusEffect} from '@react-navigation/native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import Icon from '../components/Icon';
 import RoundButton from '../components/RoundButton';
-import {notifications, Notif} from '../data/mock';
+import {fetchNotifications, NotificationRow} from '../services/api';
+import {useAuth} from '../store/AuthContext';
 import {colors, radius, shadow, spacing, typography} from '../theme';
 
-const iconFor: Record<Notif['type'], {name: string; bg: string}> = {
+const iconFor: Record<NotificationRow['type'], {name: string; bg: string}> = {
   like: {name: 'heart', bg: colors.heart},
   follow: {name: 'person-add', bg: colors.primary},
   comment: {name: 'chatbubble', bg: '#8E8CC6'},
@@ -21,12 +24,38 @@ const iconFor: Record<Notif['type'], {name: string; bg: string}> = {
 };
 
 export default function NotificationsScreen({navigation}: any) {
-  const today = notifications.slice(0, 3);
-  const earlier = notifications.slice(3);
+  const {session} = useAuth();
+  const [items, setItems] = useState<NotificationRow[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+
+  const load = useCallback(async () => {
+    if (!session?.user) {
+      setLoading(false);
+      return;
+    }
+    try {
+      setItems(await fetchNotifications(session.user.id));
+    } catch {
+      setItems([]);
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }, [session]);
+
+  useFocusEffect(
+    useCallback(() => {
+      load();
+    }, [load]),
+  );
+
+  const unread = items.filter(n => !n.read);
+  const read = items.filter(n => n.read);
   const sections = [
-    {title: 'New', data: today},
-    {title: 'Earlier', data: earlier},
-  ];
+    {title: 'New', data: unread},
+    {title: 'Earlier', data: read},
+  ].filter(s => s.data.length > 0);
 
   return (
     <SafeAreaView style={styles.root} edges={['top']}>
@@ -40,22 +69,47 @@ export default function NotificationsScreen({navigation}: any) {
         <View style={{width: 46}} />
       </View>
 
-      <SectionList
-        sections={sections}
-        keyExtractor={n => n.id}
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={{paddingBottom: 120}}
-        stickySectionHeadersEnabled={false}
-        renderSectionHeader={({section}) => (
-          <Text style={styles.section}>{section.title}</Text>
-        )}
-        renderItem={({item}) => <Row item={item} />}
-      />
+      {loading ? (
+        <View style={styles.empty}>
+          <ActivityIndicator color={colors.primary} size="large" />
+        </View>
+      ) : (
+        <SectionList
+          sections={sections}
+          keyExtractor={n => n.id}
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={{paddingBottom: 120, flexGrow: 1}}
+          stickySectionHeadersEnabled={false}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={() => {
+                setRefreshing(true);
+                load();
+              }}
+              tintColor={colors.primary}
+            />
+          }
+          ListEmptyComponent={
+            <View style={styles.empty}>
+              <Icon name="notifications-outline" size={44} color={colors.textSubtle} />
+              <Text style={styles.emptyTitle}>Nothing yet</Text>
+              <Text style={styles.emptySub}>
+                Likes, comments and new followers show up here.
+              </Text>
+            </View>
+          }
+          renderSectionHeader={({section}) => (
+            <Text style={styles.section}>{section.title}</Text>
+          )}
+          renderItem={({item}) => <Row item={item} />}
+        />
+      )}
     </SafeAreaView>
   );
 }
 
-function Row({item}: {item: Notif}) {
+function Row({item}: {item: NotificationRow}) {
   const badge = iconFor[item.type];
   return (
     <View style={styles.row}>
@@ -75,16 +129,9 @@ function Row({item}: {item: Notif}) {
       </View>
 
       {item.type === 'follow' ? (
-        <TouchableOpacity
-          style={[styles.followBtn, item.followsBack && styles.followingBtn]}>
-          <Text
-            style={[
-              styles.followText,
-              item.followsBack && {color: colors.textDark},
-            ]}>
-            {item.followsBack ? 'Following' : 'Follow'}
-          </Text>
-        </TouchableOpacity>
+        <View style={styles.followBtn}>
+          <Text style={styles.followText}>Follow</Text>
+        </View>
       ) : item.thumb ? (
         <Image source={{uri: item.thumb}} style={styles.thumb} />
       ) : null}
@@ -150,4 +197,7 @@ const styles = StyleSheet.create({
   },
   followingBtn: {backgroundColor: colors.surfaceMuted, borderWidth: 1, borderColor: colors.divider},
   followText: {color: colors.textOnPrimary, fontWeight: '800', fontSize: 13},
+  empty: {flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 80, paddingHorizontal: spacing.xxl},
+  emptyTitle: {...typography.title, fontSize: 17, marginTop: spacing.md},
+  emptySub: {...typography.bodyMuted, marginTop: 4, textAlign: 'center'},
 });

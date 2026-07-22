@@ -1,5 +1,6 @@
 import React, {useState} from 'react';
 import {
+  Alert,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
@@ -14,10 +15,51 @@ import HeaderWash from '../components/HeaderWash';
 import Icon from '../components/Icon';
 import RoundButton from '../components/RoundButton';
 import TextField from '../components/TextField';
+import {useAuth} from '../store/AuthContext';
 import {colors, radius, shadow, spacing, typography} from '../theme';
 
 export default function SignupScreen({navigation}: any) {
+  const {signUp, configured} = useAuth();
   const [agree, setAgree] = useState(true);
+  const [fullName, setFullName] = useState('');
+  const [username, setUsername] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [loading, setLoading] = useState(false);
+
+  const onSignup = async () => {
+    if (!configured) {
+      Alert.alert(
+        'Backend not configured',
+        'Add your Supabase URL and anon key in src/config/env.ts. See SUPABASE_SETUP.md.',
+      );
+      return;
+    }
+    if (!fullName.trim() || !username.trim() || !email.trim() || password.length < 6) {
+      Alert.alert('Check your details', 'Fill every field; password needs 6+ characters.');
+      return;
+    }
+    if (!agree) {
+      Alert.alert('Terms', 'Please accept the Terms & Privacy Policy.');
+      return;
+    }
+    setLoading(true);
+    const {error} = await signUp({
+      email: email.trim(),
+      password,
+      username: username.trim().replace(/^@/, ''),
+      fullName: fullName.trim(),
+    });
+    setLoading(false);
+    if (error) {
+      Alert.alert('Sign up failed', error);
+      return;
+    }
+    // If email confirmation is off, session is active immediately.
+    Alert.alert('Welcome!', 'Your account is ready.', [
+      {text: 'Continue', onPress: () => navigation.replace('Main')},
+    ]);
+  };
 
   return (
     <View style={styles.root}>
@@ -37,12 +79,20 @@ export default function SignupScreen({navigation}: any) {
             <Text style={styles.sub}>Join Instacram and start sharing</Text>
 
             <View style={styles.card}>
-              <TextField label="Full name" icon="person-outline" placeholder="Catherine Doe" />
+              <TextField
+                label="Full name"
+                icon="person-outline"
+                placeholder="Catherine Doe"
+                value={fullName}
+                onChangeText={setFullName}
+              />
               <TextField
                 label="Username"
                 icon="at-outline"
                 placeholder="Catherine13"
                 autoCapitalize="none"
+                value={username}
+                onChangeText={setUsername}
               />
               <TextField
                 label="Email"
@@ -50,12 +100,16 @@ export default function SignupScreen({navigation}: any) {
                 placeholder="you@example.com"
                 autoCapitalize="none"
                 keyboardType="email-address"
+                value={email}
+                onChangeText={setEmail}
               />
               <TextField
                 label="Password"
                 icon="lock-closed-outline"
                 placeholder="Create a password"
                 password
+                value={password}
+                onChangeText={setPassword}
               />
 
               <TouchableOpacity
@@ -73,7 +127,8 @@ export default function SignupScreen({navigation}: any) {
 
               <GradientButton
                 label="Sign Up"
-                onPress={() => navigation.replace('Main')}
+                onPress={onSignup}
+                loading={loading}
                 style={{marginTop: spacing.sm}}
               />
             </View>

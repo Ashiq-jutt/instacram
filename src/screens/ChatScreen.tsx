@@ -1,4 +1,4 @@
-import React, {useRef, useState} from 'react';
+import React, {useEffect, useRef, useState} from 'react';
 import {
   FlatList,
   Image,
@@ -14,21 +14,80 @@ import {SafeAreaView} from 'react-native-safe-area-context';
 import HeaderWash from '../components/HeaderWash';
 import Icon from '../components/Icon';
 import RoundButton from '../components/RoundButton';
-import {chatUser, messages as seed, Message} from '../data/mock';
+import {useAuth} from '../store/AuthContext';
+import {supabase} from '../lib/supabase';
+import {conversationId, fetchMessages, sendMessage} from '../services/api';
 import {colors, radius, shadow, spacing, typography} from '../theme';
 
+type Message = {id: string; text: string; fromMe: boolean};
+
 export default function ChatScreen({navigation, route}: any) {
-  const user = route?.params?.user ?? chatUser;
-  const [messages, setMessages] = useState<Message[]>(seed);
+  const user = route?.params?.user ?? {name: 'Chat', avatar: '', lastSeen: ''};
+  const peerId: string | undefined = route?.params?.user?.id;
+  const {session} = useAuth();
+  const myId = session?.user?.id;
+
+  // Realtime chat is available only when we have both my id and a peer id.
+  const realtime = !!(myId && peerId);
+  const convoId = realtime ? conversationId(myId!, peerId!) : null;
+
+  const [messages, setMessages] = useState<Message[]>([]);
   const [text, setText] = useState('');
   const listRef = useRef<FlatList>(null);
 
-  const send = () => {
+  useEffect(() => {
+    if (!realtime || !convoId) return;
+    let active = true;
+    fetchMessages(convoId).then(rows => {
+      if (!active) return;
+      setMessages(
+        rows.map((r: any) => ({id: r.id, text: r.text, fromMe: r.sender_id === myId})),
+      );
+      setTimeout(() => listRef.current?.scrollToEnd({animated: false}), 60);
+    });
+
+    const channel = supabase
+      .channel(`chat-${convoId}`)
+      .on(
+        'postgres_changes',
+        {event: 'INSERT', schema: 'public', table: 'messages', filter: `conversation_id=eq.${convoId}`},
+        payload => {
+          const r: any = payload.new;
+          setMessages(prev =>
+            prev.some(m => m.id === r.id)
+              ? prev
+              : [...prev, {id: r.id, text: r.text, fromMe: r.sender_id === myId}],
+          );
+          setTimeout(() => listRef.current?.scrollToEnd({animated: true}), 60);
+        },
+      )
+      .subscribe();
+
+    return () => {
+      active = false;
+      supabase.removeChannel(channel);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [convoId]);
+
+  const send = async () => {
     const t = text.trim();
     if (!t) return;
-    setMessages(m => [...m, {id: `me-${m.length}-${t.length}`, text: t, fromMe: true}]);
     setText('');
-    setTimeout(() => listRef.current?.scrollToEnd({animated: true}), 60);
+    if (realtime && convoId && myId) {
+      // Optimistic add; realtime will de-dupe by id when the row echoes back.
+      const tempId = `tmp-${Date.now()}`;
+      setMessages(m => [...m, {id: tempId, text: t, fromMe: true}]);
+      setTimeout(() => listRef.current?.scrollToEnd({animated: true}), 60);
+      try {
+        await sendMessage(convoId, myId, t);
+      } catch {
+        setMessages(m => m.filter(x => x.id !== tempId));
+      }
+    } else {
+      setMessages(m => [...m, {id: `me-${m.length}-${t.length}`, text: t, fromMe: true}]);
+      setTimeout(() => listRef.current?.scrollToEnd({animated: true}), 60);
+    }
   };
 
   return (

@@ -1,4 +1,5 @@
 import React from 'react';
+import {ActivityIndicator, View} from 'react-native';
 import {NavigationContainer, DefaultTheme} from '@react-navigation/native';
 import {createNativeStackNavigator} from '@react-navigation/native-stack';
 import LoginScreen from '../screens/LoginScreen';
@@ -9,6 +10,7 @@ import StoryViewerScreen from '../screens/StoryViewerScreen';
 import CommentsScreen from '../screens/CommentsScreen';
 import CreateStack from './CreateStack';
 import MainTabs from './MainTabs';
+import {useAuth} from '../store/AuthContext';
 import {colors} from '../theme';
 
 const Stack = createNativeStackNavigator();
@@ -19,11 +21,29 @@ const navTheme = {
 };
 
 export default function RootNavigator() {
+  const {initializing, session, configured} = useAuth();
+
+  if (initializing) {
+    return (
+      <View
+        style={{
+          flex: 1,
+          alignItems: 'center',
+          justifyContent: 'center',
+          backgroundColor: colors.background,
+        }}>
+        <ActivityIndicator size="large" color={colors.primary} />
+      </View>
+    );
+  }
+
+  // Configured + signed in -> start inside the app; otherwise show Login.
+  const initialRoute = configured && session ? 'Main' : 'Login';
+
   return (
-    // No persistence key: always start at the initial route on a cold launch.
     <NavigationContainer theme={navTheme}>
       <Stack.Navigator
-        initialRouteName="Login"
+        initialRouteName={initialRoute}
         screenOptions={{headerShown: false, contentStyle: {backgroundColor: colors.background}}}>
         <Stack.Screen name="Login" component={LoginScreen} />
         <Stack.Screen name="Signup" component={SignupScreen} />

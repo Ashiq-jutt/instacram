@@ -1,5 +1,6 @@
 import React, {useState} from 'react';
 import {
+  Alert,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
@@ -13,11 +14,36 @@ import GradientButton from '../components/GradientButton';
 import HeaderWash from '../components/HeaderWash';
 import Icon from '../components/Icon';
 import TextField from '../components/TextField';
+import {useAuth} from '../store/AuthContext';
 import {colors, radius, shadow, spacing, typography} from '../theme';
 
 export default function LoginScreen({navigation}: any) {
-  const [email, setEmail] = useState('catherine@instacram.app');
-  const [password, setPassword] = useState('password');
+  const {signIn, configured} = useAuth();
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [loading, setLoading] = useState(false);
+
+  const onLogin = async () => {
+    if (!configured) {
+      Alert.alert(
+        'Backend not configured',
+        'Add your Supabase URL and anon key in src/config/env.ts. See SUPABASE_SETUP.md.',
+      );
+      return;
+    }
+    if (!email.trim() || !password) {
+      Alert.alert('Missing info', 'Enter your email and password.');
+      return;
+    }
+    setLoading(true);
+    const {error} = await signIn(email.trim(), password);
+    setLoading(false);
+    if (error) {
+      Alert.alert('Login failed', error);
+      return;
+    }
+    navigation.replace('Main');
+  };
 
   return (
     <View style={styles.root}>
@@ -64,10 +90,7 @@ export default function LoginScreen({navigation}: any) {
                 <Text style={styles.forgotText}>Forgot password?</Text>
               </TouchableOpacity>
 
-              <GradientButton
-                label="Log In"
-                onPress={() => navigation.replace('Main')}
-              />
+              <GradientButton label="Log In" onPress={onLogin} loading={loading} />
 
               <View style={styles.dividerRow}>
                 <View style={styles.line} />
