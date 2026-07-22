@@ -1,97 +1,89 @@
-This is a new [**React Native**](https://reactnative.dev) project, bootstrapped using [`@react-native-community/cli`](https://github.com/react-native-community/cli).
+# Instacram 📸
 
-# Getting Started
+A React Native (CLI) social app built to pixel-match a provided design — soft
+lavender / periwinkle UI with a purple gradient tab bar and a floating create
+button.
 
-> **Note**: Make sure you have completed the [Set Up Your Environment](https://reactnative.dev/docs/set-up-your-environment) guide before proceeding.
+## Screens
 
-## Step 1: Start Metro
+| Screen | Route | What's in it |
+| --- | --- | --- |
+| **Login** | `Login` | Brand header wash, email/password fields, social login, gradient CTA |
+| **Sign Up** | `Signup` | Full name / username / email / password, terms checkbox |
+| **Explore (Feed)** | `Explore` tab | Story rings row + post cards with like/comment/share/save |
+| **Messages** | `Messages` tab | Conversation list with search, online dots, unread badges |
+| **Create** | `Create` tab (center +) | Photo / Video / Story / Reel picker |
+| **Profile** | `ProfileTab` tab | Header wash, overlapping avatar, stats, bio, Follow/Message, masonry grid |
+| **Notifications** | `NotificationsTab` tab + `Notifications` stack | Grouped likes / follows / comments / mentions |
+| **Chat** | `Chat` stack | Received (white) & sent (blue) bubbles, live send, camera + send input bar |
 
-First, you will need to run **Metro**, the JavaScript build tool for React Native.
+## Design system
 
-To start the Metro dev server, run the following command from the root of your React Native project:
+All colors, spacing, radii, typography and shadows live in [`src/theme`](src/theme).
+The palette was sampled directly from the reference screenshot:
+
+- Primary periwinkle `#6C8FD9` (Follow button, sent bubbles, send button)
+- App background `#E7EEF9`
+- Tab bar gradient `#7C80B4 → #8E8CC6`
+
+## Project structure
+
+```
+src/
+  components/    GradientButton, StoryRing, PostCard, TextField, RoundButton, HeaderWash, Icon
+  screens/       Login, Signup, Explore, Messages, Create, Profile, Notifications, Chat
+  navigation/    RootNavigator (stack), MainTabs (bottom tabs), TabBar (custom gradient bar)
+  theme/         colors, spacing, radius, typography, shadow
+  data/          mock.ts (users, posts, stories, messages, notifications)
+```
+
+## Getting started
 
 ```sh
-# Using npm
+# 1. Install JS deps
+npm install
+
+# 2. iOS pods (first run only)
+cd ios && pod install && cd ..
+
+# 3. Start Metro
 npm start
 
-# OR using Yarn
-yarn start
-```
-
-## Step 2: Build and run your app
-
-With Metro running, open a new terminal window/pane from the root of your React Native project, and use one of the following commands to build and run your Android or iOS app:
-
-### Android
-
-```sh
-# Using npm
-npm run android
-
-# OR using Yarn
-yarn android
-```
-
-### iOS
-
-For iOS, remember to install CocoaPods dependencies (this only needs to be run on first clone or after updating native deps).
-
-The first time you create a new project, run the Ruby bundler to install CocoaPods itself:
-
-```sh
-bundle install
-```
-
-Then, and every time you update your native dependencies, run:
-
-```sh
-bundle exec pod install
-```
-
-For more information, please visit [CocoaPods Getting Started guide](https://guides.cocoapods.org/using/getting-started.html).
-
-```sh
-# Using npm
+# 4a. Run iOS
 npm run ios
 
-# OR using Yarn
-yarn ios
+# 4b. Run Android
+npm run android
 ```
 
-If everything is set up correctly, you should see your new app running in the Android Emulator, iOS Simulator, or your connected device.
+## Instagram-style functionality
 
-This is one way to run your app — you can also build it directly from Android Studio or Xcode.
+- **Stories** — tap any story ring to open a full-screen story viewer with
+  segmented progress bars, tap-left/right to move between stories, and
+  auto-advance. Rings show a gradient when unseen and go grey once viewed.
+- **Add your story** — tap the **You +** ring (or the header camera / the +
+  button → Story) to pick an image and add it to your story.
+- **Create** — the floating **+** opens a Create sheet (Photo / Video / Story /
+  Reel / Go Live). Pick media in the Composer, add a caption, and **Share** —
+  the new post appears at the top of the feed immediately.
+- **Like** — tap the heart, or **double-tap the photo** for the burst animation.
+- **Save** — bookmark toggles and persists in the shared store.
+- **Share** — opens the native OS share sheet.
+- **Comments** — tap the comment pill or "View all N comments" to open an
+  Instagram-style comments sheet; add comments and like individual comments.
 
-## Step 3: Modify your app
+All of this is backed by a single app store ([`src/store/AppStore.tsx`](src/store/AppStore.tsx))
+so likes, saves, comments, new posts and new stories stay in sync everywhere.
 
-Now that you have successfully run the app, let's make changes!
+The custom bottom tab bar renders identically on every device — a fixed 62pt
+content height with only the safe-area inset varying — so notch phones,
+Dynamic-Island phones, no-notch phones and Android all get the same bar.
 
-Open `App.tsx` in your text editor of choice and make some changes. When you save, your app will automatically update and reflect these changes — this is powered by [Fast Refresh](https://reactnative.dev/docs/fast-refresh).
+## Notes
 
-When you want to forcefully reload, for example to reset the state of your app, you can perform a full reload:
-
-- **Android**: Press the <kbd>R</kbd> key twice or select **"Reload"** from the **Dev Menu**, accessed via <kbd>Ctrl</kbd> + <kbd>M</kbd> (Windows/Linux) or <kbd>Cmd ⌘</kbd> + <kbd>M</kbd> (macOS).
-- **iOS**: Press <kbd>R</kbd> in iOS Simulator.
-
-## Congratulations! :tada:
-
-You've successfully run and modified your React Native App. :partying_face:
-
-### Now what?
-
-- If you want to add this new React Native code to an existing application, check out the [Integration guide](https://reactnative.dev/docs/integration-with-existing-apps).
-- If you're curious to learn more about React Native, check out the [docs](https://reactnative.dev/docs/getting-started).
-
-# Troubleshooting
-
-If you're having issues getting the above steps to work, see the [Troubleshooting](https://reactnative.dev/docs/troubleshooting) page.
-
-# Learn More
-
-To learn more about React Native, take a look at the following resources:
-
-- [React Native Website](https://reactnative.dev) - learn more about React Native.
-- [Getting Started](https://reactnative.dev/docs/environment-setup) - an **overview** of React Native and how setup your environment.
-- [Learn the Basics](https://reactnative.dev/docs/getting-started) - a **guided tour** of the React Native **basics**.
-- [Blog](https://reactnative.dev/blog) - read the latest official React Native **Blog** posts.
-- [`@facebook/react-native`](https://github.com/facebook/react-native) - the Open Source; GitHub **repository** for React Native.
+- Imagery uses remote placeholders (`picsum.photos`, `pravatar.cc`) so nothing
+  large is bundled. Swap the helpers in [`src/data/mock.ts`](src/data/mock.ts)
+  for real assets/API data.
+- Icons: `react-native-vector-icons` (Ionicons). Fonts are registered in
+  `ios/instacram/Info.plist` and via `fonts.gradle` on Android.
+- The app opens on **Login**; both Log In and Sign Up navigate into the tab app.
